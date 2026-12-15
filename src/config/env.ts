@@ -146,10 +146,17 @@ const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..');
 /**
  * Loads `.env` from the project root, lets real environment variables override it, and validates the result.
  *
+ * A blank shell variable does not override the file. CI maps optional secrets to variables
+ * (`DEV_PASSWORD: ${{ secrets.DEV_PASSWORD }}`), and an unset secret arrives as an empty string:
+ * it must fall back to `.env`, not erase the value.
+ *
  * @throws {EnvValidationError} listing every invalid or missing variable.
  */
-export function loadEnv(envFilePath: string = resolve(PROJECT_ROOT, '.env')): Env {
-  return parseEnvironment({ ...readEnvFile(envFilePath), ...process.env });
+export function loadEnv(
+  envFilePath: string = resolve(PROJECT_ROOT, '.env'),
+  shell: NodeJS.Dict<string> = process.env,
+): Env {
+  return parseEnvironment({ ...withoutBlanks(readEnvFile(envFilePath)), ...withoutBlanks(shell) });
 }
 
 /** Configuration for this run, validated once when first imported. */

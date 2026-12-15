@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { EnvValidationError, parseEnvironment } from '../../src/config/env.js';
+import { EnvValidationError, loadEnv, parseEnvironment } from '../../src/config/env.js';
 
 const urls = {
   DEV_BASE_URL: 'https://dev.example.com',
@@ -31,7 +34,7 @@ function problemsFor(source: NodeJS.Dict<string>): readonly string[] {
   throw new Error('Expected parseEnvironment to throw EnvValidationError');
 }
 
-test.describe('env loader', () => {
+test.describe('env parser', { tag: '@unit' }, () => {
   test('defaults to dev when TEST_ENV is unset', () => {
     expect(parseEnvironment(full)).toEqual({
       testEnv: 'dev',
@@ -142,5 +145,57 @@ test.describe('env loader', () => {
 
   test('error message tells the reader where values come from', () => {
     expect(() => parseEnvironment({ TEST_ENV: 'qa' })).toThrow(/copy \.env\.example to \.env/);
+  });
+});
+
+test.describe('env file loading', { tag: '@unit' }, () => {
+  let dir: string;
+  let envFile: string;
+
+  test.beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'qa-kit-env-'));
+    envFile = join(dir, '.env');
+    writeFileSync(
+      envFile,
+      [
+        'DEV_BASE_URL=https://file.example.com',
+        'DEV_USERNAME=file-user',
+        'DEV_PASSWORD=file-pass',
+      ].join('\n'),
+    );
+  });
+
+  test.afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('reads values from the .env file', () => {
+    expect(loadEnv(envFile, {})).toEqual({
+      testEnv: 'dev',
+      baseURL: 'https://file.example.com',
+      credentials: { username: 'file-user', password: 'file-pass' },
+    });
+  });
+
+  test('a shell variable overrides the file', () => {
+    expect(loadEnv(envFile, { DEV_PASSWORD: 'shell-pass' }).credentials.password).toBe(
+      'shell-pass',
+    );
+  });
+
+  test('a blank shell variable falls back to the file, as an unset CI secret does', () => {
+    const loaded = loadEnv(envFile, { DEV_BASE_URL: '', DEV_PASSWORD: '  ' });
+    expect(loaded.baseURL).toBe('https://file.example.com');
+    expect(loaded.credentials.password).toBe('file-pass');
+  });
+
+  test('a missing .env file is allowed when the shell sets every value', () => {
+    expect(
+      loadEnv(join(dir, 'absent.env'), {
+        DEV_BASE_URL: 'https://shell.example.com',
+        DEV_USERNAME: 'u',
+        DEV_PASSWORD: 'p',
+      }).baseURL,
+    ).toBe('https://shell.example.com');
   });
 });

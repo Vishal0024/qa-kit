@@ -1,0 +1,113 @@
+# Static checks, then Playwright tests.
+# Actions are pinned to full commit SHAs (version in the trailing comment); Dependabot bumps both.
+#   pull_request    → @smoke web specs + browserless @unit specs (the PR gate, 5-minute budget)
+#   push to main    → the full suite
+#   manual dispatch → the full suite against a chosen environment
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test_env:
+        description: Environment to test (TEST_ENV)
+        type: choice
+        options: [dev, qa, stage]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a PR makes the previous run pointless; runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Check and test (${{ github.event_name == 'pull_request' && 'smoke' || 'full' }})
+    runs-on: ubuntu-latest
+    # The PR gate is held to a time budget, not a test count. If it outgrows 5 minutes, re-tag specs.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 5 || 15 }}
+    env:
+      # Manual input first, then the repository variable, then dev.
+      TEST_ENV: ${{ inputs.test_env || vars.TEST_ENV || 'dev' }}
+      # Optional per-environment overrides. Unset ones arrive blank, and the env loader then falls
+      # back to .env (copied from .env.example below). Store passwords as secrets, never as variables.
+      DEV_BASE_URL: ${{ vars.DEV_BASE_URL }}
+      DEV_USERNAME: ${{ vars.DEV_USERNAME }}
+      DEV_PASSWORD: ${{ secrets.DEV_PASSWORD }}
+      QA_BASE_URL: ${{ vars.QA_BASE_URL }}
+      QA_USERNAME: ${{ vars.QA_USERNAME }}
+      QA_PASSWORD: ${{ secrets.QA_PASSWORD }}
+      STAGE_BASE_URL: ${{ vars.STAGE_BASE_URL }}
+      STAGE_USERNAME: ${{ vars.STAGE_USERNAME }}
+      STAGE_PASSWORD: ${{ secrets.STAGE_PASSWORD }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        id: node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Typecheck, lint, format check
+        run: npm run check
+
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium and its system dependencies
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Install Chromium system dependencies
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Create .env from the example
+        run: cp .env.example .env
+
+      - name: Run smoke and unit specs
+        if: github.event_name == 'pull_request'
+        run: npm run test:smoke
+
+      - name: Run the full suite
+        if: github.event_name != 'pull_request'
+        run: npm test
+
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: playwright-report/
+          # A config or lint failure stops the job before Playwright writes a report: warn, do not fail twice.
+          if-no-files-found: warn
+          retention-days: 14

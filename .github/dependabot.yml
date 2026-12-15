@@ -1,0 +1,56 @@
+# Keeps dependencies upgradable without breaking everything:
+# small weekly PRs, each one gated by CI, grouped so they don't bury the review queue.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Kolkata
+    # Wait a few days after a release before proposing it: most bad releases are pulled within that window.
+    # Security updates are not delayed.
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+    groups:
+      playwright:
+        patterns: ['@playwright/*', 'playwright']
+      lint-and-format:
+        patterns:
+          - 'eslint'
+          - '@eslint/*'
+          - '@eslint-community/*'
+          - 'eslint-*'
+          - 'typescript-eslint'
+          - 'prettier'
+        update-types: [minor, patch]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint supports TypeScript <6.1 only. Lift this when it supports the next release.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      # @types/node tracks the oldest supported Node version (engines: >=22.13), not the latest.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Kolkata
+    cooldown:
+      default-days: 5
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
