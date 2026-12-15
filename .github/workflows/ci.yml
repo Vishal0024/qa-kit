@@ -72,24 +72,10 @@ jobs:
       - name: Typecheck, lint, format check
         run: npm run check
 
-      - name: Read Playwright version
-        id: playwright
-        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - name: Restore Playwright browsers
-        id: browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
+      # Not cached: restoring cached browsers took as long as the ~2s download, and the system
+      # dependencies (most of this step's time) cannot be cached. Playwright's CI docs advise the same.
       - name: Install Chromium and its system dependencies
-        if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps --only-shell chromium
-
-      - name: Install Chromium system dependencies
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
 
       - name: Create .env from the example
         run: cp .env.example .env
