@@ -24,7 +24,9 @@ export default defineConfig({
     testIdAttribute: 'data-test',
     actionTimeout: 10_000,
     navigationTimeout: 15_000,
-    trace: 'on-first-retry',
+    // CI retries a failure, so the retry records the trace. Local runs do not retry, so with
+    // 'on-first-retry' a local failure would leave no trace at all: record it and keep it on failure.
+    trace: isCI ? 'on-first-retry' : 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
