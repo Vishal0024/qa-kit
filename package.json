@@ -29,10 +29,10 @@
     "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-playwright": "^2.12.2",
-    "prettier": "^3.10.2",
+    "eslint-plugin-playwright": "^2.12.3",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
     "zod": "^4.6.7"
