@@ -1,0 +1,50 @@
+name: Something is broken
+description: A quickstart step failed, or the kit did something it should not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach a Playwright report, a trace or your `.env` if you ran the kit against your own app.** They contain the passwords your tests typed. Paste the error text instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include what you expected instead, if it is not obvious.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I reproduce it?
+      description: The commands you ran, in order, starting from the clone if you can.
+      placeholder: |
+        1. npm install
+        2. npm run browsers:install
+        3. npm test
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: Paste it as text. It is formatted as code automatically.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Operating system and Node version
+      description: Run `node --version` for the second one.
+      placeholder: Windows 11, Node v24.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - On my machine
+        - In CI
+        - Both
+    validations:
+      required: true
