@@ -99,4 +99,4 @@ jobs:
           path: playwright-report/
           # A config or lint failure stops the job before Playwright writes a report: warn, do not fail twice.
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1
