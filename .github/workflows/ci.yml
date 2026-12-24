@@ -36,9 +36,10 @@ jobs:
       TEST_ENV: ${{ inputs.test_env || vars.TEST_ENV || 'dev' }}
       # Optional per-environment overrides. Unset ones arrive blank, and the env loader then falls
       # back to .env (copied from .env.example below). Store passwords as secrets, never as variables.
-      # Warning: GitHub masks secrets in logs, not inside the uploaded report. Playwright traces record
-      # the value passed to fill() and the page's input values, so a real password ends up in the
-      # report artifact. On a public repo, anyone signed in to GitHub can download it.
+      # Warning: GitHub masks secrets in logs, not inside the uploaded report. The report lists the
+      # value passed to fill() as a step, on passing runs too, and traces also record the page's input
+      # values, so a real password ends up in the report artifact. On a public repo, anyone signed in
+      # to GitHub can download it. See "Known limitation" in the README.
       DEV_BASE_URL: ${{ vars.DEV_BASE_URL }}
       DEV_USERNAME: ${{ vars.DEV_USERNAME }}
       DEV_PASSWORD: ${{ secrets.DEV_PASSWORD }}
